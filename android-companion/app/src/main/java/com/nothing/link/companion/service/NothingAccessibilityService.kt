@@ -81,6 +81,12 @@ class NothingAccessibilityService : AccessibilityService() {
         Log.i(TAG, "Accessibility Service destroyed.")
     }
 
+    fun disableForUpi() {
+        instance = null
+        disableSelf()
+        Log.i(TAG, "Accessibility Service disabled for UPI compatibility.")
+    }
+
     /**
      * Strokes configured 3x3 pattern (default 159873), proportionally scaled to screen resolution.
      */

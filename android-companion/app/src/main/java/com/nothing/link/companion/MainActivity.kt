@@ -851,8 +851,20 @@ fun DroidLinkApp(context: Context) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPatternDialog = false }) {
-                    Text("CLOSE", color = palette.textMuted)
+                Row {
+                    if (hasA11y) {
+                        TextButton(onClick = {
+                            NothingAccessibilityService.instance?.disableForUpi()
+                            hasA11y = false
+                            Toast.makeText(context, "Auto-Unlock disabled — UPI apps can open normally.", Toast.LENGTH_LONG).show()
+                            showPatternDialog = false
+                        }) {
+                            Text("DISABLE (UPI)", color = palette.warning, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    TextButton(onClick = { showPatternDialog = false }) {
+                        Text("CLOSE", color = palette.textMuted)
+                    }
                 }
             }
         )

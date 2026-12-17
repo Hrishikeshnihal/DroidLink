@@ -1125,8 +1125,8 @@ namespace NothingLink
                 await RunAdbAsync("-s " + target + " shell pm grant " + pkg + " moe.shizuku.manager.permission.API_V23");
                 await RunAdbAsync("-s " + target + " shell dumpsys deviceidle whitelist +" + pkg);
             }
-            await RunAdbAsync("-s " + target + " shell settings put secure enabled_accessibility_services com.nothing.link.companion/com.nothing.link.companion.service.NothingAccessibilityService");
-            await RunAdbAsync("-s " + target + " shell settings put secure accessibility_enabled 1");
+            // Leave Accessibility OFF by default so Indian UPI / banking apps are not blocked.
+            // Users can enable it on-demand in the companion app only if needed for 5G Cloud remote unlock.
 
             Log("Starting Shizuku server on phone...");
             string shizukuShell = "p=$(pm path moe.shizuku.privileged.api | head -n 1 | cut -d: -f2); if [ x$p != x ]; then d=$(dirname $p); if [ -f $d/lib/arm64/libshizuku.so ]; then $d/lib/arm64/libshizuku.so; elif [ -f $d/lib/arm/libshizuku.so ]; then $d/lib/arm/libshizuku.so; else sh /sdcard/Android/data/moe.shizuku.privileged.api/starter.sh; fi; else echo SHIZUKU_NOT_INSTALLED; fi";
