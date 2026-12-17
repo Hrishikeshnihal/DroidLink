@@ -48,7 +48,7 @@ namespace NothingLink
         private string _latestUpdatePageUrl = "";
         private string _latestUpdateExeUrl = "";
 
-        private const string CURRENT_APP_VERSION = "4.0.0";
+        private const string CURRENT_APP_VERSION = "4.0.1";
         private const string LATEST_RELEASE_API = "https://api.github.com/repos/Hrishikeshnihal/DroidLink/releases/latest";
         private const string RELEASES_PAGE_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/latest";
         private const string SCRCPY_ZIP_URL = "https://github.com/Genymobile/scrcpy/releases/download/v3.3.4/scrcpy-win64-v3.3.4.zip";
