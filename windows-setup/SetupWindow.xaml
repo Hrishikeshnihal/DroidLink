@@ -126,7 +126,7 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button x:Name="BtnThemeToggle" Content="Light / Dark" Style="{StaticResource AdaptiveButton}" MinWidth="80" Padding="10,5" FontSize="11" Margin="0,0,8,0" Click="BtnThemeToggle_Click"/>
                 <Border Background="{DynamicResource BrushCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="8" Padding="10,5">
-                    <TextBlock Text="SETUP v4.0" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource BrushAccent}" FontWeight="Bold"/>
+                    <TextBlock Text="SETUP v4.0.2" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource BrushAccent}" FontWeight="Bold"/>
                 </Border>
             </StackPanel>
         </Grid>

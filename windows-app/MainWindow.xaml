@@ -112,7 +112,7 @@
                 <Button x:Name="BtnCheckUpdates" Content="Check Updates" Style="{StaticResource AdaptiveButton}" Padding="10,5" FontSize="11" Margin="0,0,8,0" Click="BtnCheckUpdates_Click"/>
                 <Button Content="Setup Wizard" Style="{StaticResource AdaptiveButton}" Padding="10,5" FontSize="11" Margin="0,0,8,0" Click="BtnOpenSetupWizard_Click"/>
                 <Border Background="{DynamicResource BrushCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="8" Padding="10,5">
-                    <TextBlock Text="v4.0.0" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource BrushAccent}" FontWeight="Bold"/>
+                    <TextBlock Text="v4.0.2" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource BrushAccent}" FontWeight="Bold"/>
                 </Border>
             </StackPanel>
         </Grid>
@@ -300,7 +300,7 @@
             <DockPanel>
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
                     <TextBlock Text="ACTIVITY CONSOLE" FontSize="10" FontWeight="Bold" FontFamily="Consolas" Foreground="{DynamicResource BrushMuted}"/>
-                    <Button Content="Clear" HorizontalAlignment="Right" Background="Transparent" Foreground="{DynamicResource BrushMuted}" BorderThickness="0" Cursor="Hand" FontSize="10" Click="BtnClearLog_Click"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button Content="Copy diagnostics" Style="{StaticResource AdaptiveButton}" Padding="6,2" FontSize="10" Margin="0,0,8,0" Click="BtnCopyDiagnostics_Click"/><Button Content="Clear" HorizontalAlignment="Right" Background="Transparent" Foreground="{DynamicResource BrushMuted}" BorderThickness="0" Cursor="Hand" FontSize="10" Click="BtnClearLog_Click"/></StackPanel>
                 </Grid>
                 <ScrollViewer x:Name="LogScroller" VerticalScrollBarVisibility="Auto">
                     <TextBox x:Name="TxtLog" Background="Transparent" Foreground="{DynamicResource BrushConsoleText}" BorderThickness="0" FontFamily="Consolas" FontSize="11" IsReadOnly="True" TextWrapping="Wrap"/>

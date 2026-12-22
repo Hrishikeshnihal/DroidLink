@@ -48,11 +48,11 @@ namespace NothingLink
         private string _latestUpdatePageUrl = "";
         private string _latestUpdateExeUrl = "";
 
-        private const string CURRENT_APP_VERSION = "4.0.1";
+        private const string CURRENT_APP_VERSION = "4.0.2";
         private const string LATEST_RELEASE_API = "https://api.github.com/repos/Hrishikeshnihal/DroidLink/releases/latest";
         private const string RELEASES_PAGE_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/latest";
         private const string SCRCPY_ZIP_URL = "https://github.com/Genymobile/scrcpy/releases/download/v3.3.4/scrcpy-win64-v3.3.4.zip";
-        private const string APK_RELEASE_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/latest/download/droidlink-companion.apk";
+        private const string APK_RELEASE_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/download/v4.0.1/droidlink-companion.apk";
 
         public MainWindow()
         {
@@ -490,13 +490,18 @@ namespace NothingLink
                         };
 
                         p.Start();
-                        string output = p.StandardOutput.ReadToEnd();
-                        string error = p.StandardError.ReadToEnd();
+                        // Drain both streams concurrently so a full error pipe cannot deadlock the command.
+                        Task<string> outputTask = p.StandardOutput.ReadToEndAsync();
+                        Task<string> errorTask = p.StandardError.ReadToEndAsync();
                         if (!p.WaitForExit(timeoutMs))
                         {
                             try { p.Kill(); } catch { }
-                            return new AdbResult { ExitCode = -2, Output = output, Error = "ADB command timed out." };
+                            return new AdbResult { ExitCode = -2, Output = "", Error = "ADB command timed out." };
                         }
+                        if (!Task.WaitAll(new Task[] { outputTask, errorTask }, 2000))
+                            return new AdbResult { ExitCode = -2, Output = "", Error = "Command output did not close." };
+                        string output = outputTask.Result;
+                        string error = errorTask.Result;
                         return new AdbResult
                         {
                             ExitCode = p.ExitCode,
@@ -1369,6 +1374,32 @@ namespace NothingLink
             var _ = ScanDeviceAsync(true);
         }
 
+        private void BtnCopyDiagnostics_Click(object sender, RoutedEventArgs e)
+        {
+            // An intentionally limited diagnostic report: never copy raw logs, PINs,
+            // serial numbers, device addresses, account information or screen contents.
+            var fps = CmbFps.SelectedItem as ComboBoxItem;
+            var codec = CmbCodec.SelectedItem as ComboBoxItem;
+            string report = string.Join(Environment.NewLine, new string[] {
+                "DroidLink " + CURRENT_APP_VERSION + " diagnostics",
+                "ADB installed: " + File.Exists(_adbPath),
+                "Scrcpy installed: " + File.Exists(_scrcpyPath),
+                "Companion APK present: " + File.Exists(_apkPath),
+                "Device connected: " + !string.IsNullOrEmpty(_connectedTarget),
+                "Configured FPS: " + (fps == null ? "Default" : fps.Content.ToString()),
+                "Configured codec: " + (codec == null ? "Default" : codec.Content.ToString())
+            });
+            try
+            {
+                Clipboard.SetText(report);
+                Log("Privacy-safe diagnostics copied to clipboard.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not copy diagnostics: " + ex.Message, "Diagnostics", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         private void BtnClearLog_Click(object sender, RoutedEventArgs e)
         {
             TxtLog.Clear();
@@ -1427,16 +1458,21 @@ namespace NothingLink
                 string remoteTag = tagM.Groups[1].Value.Trim();
                 Match titleM = Regex.Match(json, "\"name\"\\s*:\\s*\"([^\"]+)\"");
                 Match htmlM = Regex.Match(json, "\"html_url\"\\s*:\\s*\"([^\"]+)\"");
-                Match exeM = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]*Setup\\.exe)\"", RegexOptions.IgnoreCase);
-                if (!exeM.Success)
-                    exeM = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]*\\.exe)\"", RegexOptions.IgnoreCase);
+                // Only the official setup asset is eligible for automatic download.
+                string installerUrl = "";
+                if (Regex.IsMatch(remoteTag, @"^v?\d+\.\d+\.\d+$", RegexOptions.IgnoreCase))
+                {
+                    string expected = "https://github.com/Hrishikeshnihal/DroidLink/releases/download/" + remoteTag + "/DroidLink-Setup.exe";
+                    if (json.IndexOf("\"" + expected + "\"", StringComparison.Ordinal) >= 0)
+                        installerUrl = expected;
+                }
 
                 if (IsRemoteNewer(remoteTag, CURRENT_APP_VERSION))
                 {
                     _latestUpdateTag = remoteTag;
                     _latestUpdateTitle = titleM.Success ? titleM.Groups[1].Value.Trim() : remoteTag;
-                    _latestUpdatePageUrl = htmlM.Success ? htmlM.Groups[1].Value : RELEASES_PAGE_URL;
-                    _latestUpdateExeUrl = exeM.Success ? exeM.Groups[1].Value : "";
+                    _latestUpdatePageUrl = RELEASES_PAGE_URL;
+                    _latestUpdateExeUrl = installerUrl;
 
                     TxtUpdateHeadline.Text = "DroidLink Update Available: " + _latestUpdateTag + " (Current: v" + CURRENT_APP_VERSION + ")";
                     TxtUpdateDetails.Text = "Release: " + _latestUpdateTitle + " • Click Download & Update to install the newest version.";
@@ -1524,7 +1560,7 @@ namespace NothingLink
             {
                 BtnInstallUpdate.IsEnabled = false;
                 BtnInstallUpdate.Content = "Downloading...";
-                string setupTmp = Path.Combine(Path.GetTempPath(), "DroidLink-Setup-" + tag + ".exe");
+                string setupTmp = Path.Combine(Path.GetTempPath(), "DroidLink-Setup-" + Guid.NewGuid().ToString("N") + ".exe");
                 await Task.Run(delegate
                 {
                     using (var wc = new WebClient())
