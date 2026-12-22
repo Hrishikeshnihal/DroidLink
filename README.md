@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.png" alt="DroidLink — Universal 120 FPS Android Screen-Off Mirroring &amp; Remote Hub" width="100%" />
+  <img src="assets/banner.png" alt="DroidLink — Up to 120 FPS Android Screen-Off Mirroring &amp; Remote Hub" width="100%" />
 </p>
 
 <p align="center">
@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <strong>Zero-bloat, ultra-low latency 120 FPS screen-off mirroring, resolution-scaled auto-unlock, adaptive Light/Dark UI, and Shizuku wireless control — built for every Android 12–16 device + Windows PC.</strong><br/>
-  <em>No Tailscale VPN. No paid subscriptions. Native Windows <code>.exe</code> hub + open-source Android companion with built-in GitHub Release update alerts.</em>
+  <strong>Zero-bloat, up to 120 FPS screen-off mirroring, resolution-scaled auto-unlock, adaptive Light/Dark UI, and Shizuku wireless control — built for every Android 12–16 device + Windows PC.</strong><br/>
+  <em>No Tailscale VPN or DroidLink subscription required. Native Windows <code>.exe</code> hub + open-source Android companion with built-in GitHub Release update alerts.</em>
 </p>
 
 ---
@@ -21,7 +21,7 @@
 
 Built for daily Android-to-PC workflow across Pixel, Samsung, Nothing, OnePlus, Motorola, Xiaomi, and any Android 12–16 phone — DroidLink replaces manual ADB commands, batch files, and paid mirroring tools:
 
-- **⚡ 120 FPS Screen-Off Mirroring**: Hardware H.265 / H.264 streaming via Scrcpy v3.3.4 while keeping your phone's display physically powered off (`--turn-screen-off --stay-awake --power-off-on-close`) so your phone stays cool and saves battery.
+- **⚡ 120 FPS Screen-Off Mirroring**: Hardware H.265 / H.264 streaming (actual frame rate and latency depend on device, encoder/decoder and network) via Scrcpy v3.3.4 while keeping your phone's display physically powered off (`--turn-screen-off --stay-awake --power-off-on-close`) so your phone stays cool and saves battery.
 - **🔓 Universal Auto-Unlock**: Queries your exact display size (`wm size`) and unlocks via **Pattern** (proportionally scaled to any phone resolution), **PIN**, **Password**, or **Swipe/None** before launching the stream.
 - **📡 Smart 4-Route Discovery**: Connects automatically over **USB**, **Dynamic Mobile Hotspot Gateways** (auto-detects changing Android hotspot IPs like `10.x.x.x` / `192.168.43.1`), **Android 11+ Wireless Debugging (`mDNS`)**, or **5G Cloud WebRTC P2P**.
 - **🎨 Adaptive Light & Dark Slate UI**: Automatically matches Windows & Android Light/Dark system themes (with an instant manual toggle in both apps) in crisp steel & cyan-teal.
@@ -106,6 +106,23 @@ Want to control hotspot activation or mirror when your PC and phone are on compl
 3. Sign in with the same Firebase account inside both the **Web Dashboard** and the **DroidLink Android App** (tap the top Cloud Link card) to establish a peer-to-peer WebRTC ADB data tunnel (`server.js` + `ScreenCaptureService.kt` + `AdbTunnelRelay.kt`).
 
 ---
+
+## Desktop v4.0.2 release candidate
+
+This source update adds a privacy-safe **Copy diagnostics** button and improves command timeouts, download cleanup, and version-matched installer payload validation. It contains no AI model or paid AI service. The current stable downloads remain v4.0.1 until a validated release is published.
+
+### Requirements and costs
+
+- Windows PC with .NET Framework 4.7.2 or newer; Android companion requires Android 12+ on ARM64.
+- USB and same-network mirroring use the free scrcpy/ADB engine. Manual USB debugging authorization and device pairing are required as applicable.
+- The optional different-network dashboard requires Node.js and Firebase sign-in/configuration; hosted infrastructure may have provider quotas or charges. It is not required for local mirroring.
+- The diagnostics summary stays on the PC clipboard until the user chooses to share it. It excludes raw logs, PINs, account details, device identifiers and addresses.
+
+### Build the candidate
+
+On Windows with Visual Studio Build Tools/MSBuild and the .NET Framework 4.7.2 targeting pack, run `powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1`. The result in `build/windows` contains the setup executable, its matching PC payload ZIP and SHA-256 checksums. Keep both setup files together when testing. The installer checks the PC executable's version before copying it. The ZIP contains no user settings.
+
+The GitHub Actions validation workflow builds these files on Windows and builds an Android **debug** APK for verification. Debug APKs are not production upgrades; keep the existing signed companion until a new APK is built using the original signing key. No private signing credentials belong in GitHub.
 
 ## 🛠️ Build From Source
 

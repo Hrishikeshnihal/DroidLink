@@ -38,10 +38,9 @@ namespace NothingLinkSetup
         private bool _isLightTheme = false;
         private CancellationTokenSource _cts = null;
 
-        private const string REPO_ZIP_URL = "https://github.com/Hrishikeshnihal/DroidLink/archive/refs/heads/main.zip";
-        private const string APP_EXE_RAW_URL = "https://raw.githubusercontent.com/Hrishikeshnihal/DroidLink/main/dist/DroidLink.exe";
+        private const string REPO_ZIP_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/download/v4.0.2/DroidLink-PC.zip";
         private const string SCRCPY_ZIP_URL = "https://github.com/Genymobile/scrcpy/releases/download/v3.3.4/scrcpy-win64-v3.3.4.zip";
-        private const string APK_RELEASE_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/latest/download/droidlink-companion.apk";
+        private const string APK_RELEASE_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/download/v4.0.1/droidlink-companion.apk";
         private const string RELEASES_PAGE_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/latest";
 
         public SetupWindow()
@@ -478,52 +477,63 @@ namespace NothingLinkSetup
             string parentDir = Path.GetDirectoryName(destPath);
             if (!string.IsNullOrEmpty(parentDir)) Directory.CreateDirectory(parentDir);
 
-            string partPath = destPath + ".part";
+            string partPath = destPath + "." + Guid.NewGuid().ToString("N") + ".part";
             if (File.Exists(partPath)) { try { File.Delete(partPath); } catch { } }
 
-            using (var wc = new WebClient())
+            try
             {
-                wc.Headers.Add("User-Agent", "DroidLink-Setup/4.0");
-                CancellationTokenRegistration reg = ct.Register(delegate
+                using (var wc = new WebClient())
                 {
-                    try { wc.CancelAsync(); } catch { }
-                });
-
-                try
-                {
-                    wc.DownloadProgressChanged += delegate(object s, DownloadProgressChangedEventArgs ev)
+                    wc.Headers.Add("User-Agent", "DroidLink-Setup/4.0");
+                    CancellationTokenRegistration reg = ct.Register(delegate
                     {
-                        if (ct.IsCancellationRequested) return;
-                        if (ev.TotalBytesToReceive > 0)
-                        {
-                            int pct = ev.ProgressPercentage;
-                            string sizeTxt = string.Format("{0} / {1} ({2}%)", FormatBytes(ev.BytesReceived), FormatBytes(ev.TotalBytesToReceive), pct);
-                            SetCurrentProgress(false, pct, label, sizeTxt);
-                            SetOverallProgress(basePct + (int)(spanPct * (pct / 100.0)), label);
-                        }
-                        else
-                        {
-                            string sizeTxt = string.Format("{0} downloaded...", FormatBytes(ev.BytesReceived));
-                            SetCurrentProgress(true, 0, label, sizeTxt);
-                        }
-                    };
+                        try { wc.CancelAsync(); } catch { }
+                    });
 
-                    await wc.DownloadFileTaskAsync(new Uri(url), partPath);
+                    try
+                    {
+                        wc.DownloadProgressChanged += delegate(object s, DownloadProgressChangedEventArgs ev)
+                        {
+                            if (ct.IsCancellationRequested) return;
+                            if (ev.TotalBytesToReceive > 0)
+                            {
+                                int pct = ev.ProgressPercentage;
+                                string sizeTxt = string.Format("{0} / {1} ({2}%)", FormatBytes(ev.BytesReceived), FormatBytes(ev.TotalBytesToReceive), pct);
+                                SetCurrentProgress(false, pct, label, sizeTxt);
+                                SetOverallProgress(basePct + (int)(spanPct * (pct / 100.0)), label);
+                            }
+                            else
+                            {
+                                string sizeTxt = string.Format("{0} downloaded...", FormatBytes(ev.BytesReceived));
+                                SetCurrentProgress(true, 0, label, sizeTxt);
+                            }
+                        };
+
+                        await wc.DownloadFileTaskAsync(new Uri(url), partPath);
+                    }
+                    finally
+                    {
+                        reg.Dispose();
+                    }
                 }
-                finally
+
+                if (ct.IsCancellationRequested)
                 {
-                    reg.Dispose();
+                    if (File.Exists(partPath)) { try { File.Delete(partPath); } catch { } }
+                    throw new OperationCanceledException(ct);
                 }
-            }
 
-            if (ct.IsCancellationRequested)
+                if (File.Exists(destPath)) File.Replace(partPath, destPath, null);
+                else File.Move(partPath, destPath);
+            }
+            catch (WebException) when (ct.IsCancellationRequested)
             {
-                if (File.Exists(partPath)) { try { File.Delete(partPath); } catch { } }
                 throw new OperationCanceledException(ct);
             }
-
-            if (File.Exists(destPath)) File.Delete(destPath);
-            File.Move(partPath, destPath);
+            finally
+            {
+                if (File.Exists(partPath)) { try { File.Delete(partPath); } catch { } }
+            }
         }
 
         private static string SanitizeRelativePath(string rootDir, string relPath)
@@ -594,13 +604,18 @@ namespace NothingLinkSetup
                             CreateNoWindow = true
                         };
                         p.Start();
-                        string stdout = p.StandardOutput.ReadToEnd();
-                        string stderr = p.StandardError.ReadToEnd();
+                        // Drain both streams concurrently so a full error pipe cannot deadlock the command.
+                        Task<string> outputTask = p.StandardOutput.ReadToEndAsync();
+                        Task<string> errorTask = p.StandardError.ReadToEndAsync();
                         if (!p.WaitForExit(timeoutMs))
                         {
                             try { p.Kill(); } catch { }
-                            return new CmdResult { ExitCode = -2, Output = stdout, Error = "Command timed out." };
+                            return new CmdResult { ExitCode = -2, Output = "", Error = "Command timed out." };
                         }
+                        if (!Task.WaitAll(new Task[] { outputTask, errorTask }, 2000))
+                            return new CmdResult { ExitCode = -2, Output = "", Error = "Command output did not close." };
+                        string stdout = outputTask.Result;
+                        string stderr = errorTask.Result;
                         return new CmdResult
                         {
                             ExitCode = p.ExitCode,
@@ -769,21 +784,41 @@ namespace NothingLinkSetup
                 // STEP 1: Download DroidLink core package (DroidLink.exe, core/, server/, assets/)
                 SetRowState(DotCore, LblCore, "#0EA5E9", "Downloading...");
                 Log("Downloading DroidLink PC runtime from GitHub...");
-                string repoZipTmp = Path.Combine(Path.GetTempPath(), "droidlink_main_" + DateTime.Now.Ticks + ".zip");
-                await DownloadFileWithProgressAsync(REPO_ZIP_URL, repoZipTmp, "Downloading DroidLink Core Package...", 5, 20, ct);
-
-                SetOverallProgress(26, "Extracting DroidLink files...");
-                SetCurrentProgress(true, 0, "Extracting DroidLink.exe, core scripts & web dashboard...", "");
-                await Task.Run(delegate
+                string repoZipTmp = Path.Combine(Path.GetTempPath(), "droidlink_" + Guid.NewGuid().ToString("N") + ".zip");
+                string stagingDir = Path.Combine(Path.GetTempPath(), "droidlink_stage_" + Guid.NewGuid().ToString("N"));
+                try
                 {
-                    ExtractRepoPayloadFromZip(repoZipTmp, _installDir);
+                    string besideInstaller = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DroidLink-PC.zip");
+                    if (File.Exists(besideInstaller))
+                        File.Copy(besideInstaller, repoZipTmp);
+                    else
+                        await DownloadFileWithProgressAsync(REPO_ZIP_URL, repoZipTmp, "Downloading DroidLink Core Package...", 5, 20, ct);
+                    SetOverallProgress(26, "Validating DroidLink files...");
+                    SetCurrentProgress(true, 0, "Checking versioned PC payload...", "");
+                    await Task.Run(delegate
+                    {
+                        Directory.CreateDirectory(stagingDir);
+                        ExtractRepoPayloadFromZip(repoZipTmp, stagingDir);
+                        string stagedExe = Path.Combine(stagingDir, "DroidLink.exe");
+                        if (!File.Exists(stagedExe) ||
+                            FileVersionInfo.GetVersionInfo(stagedExe).FileVersion != "4.0.2.0")
+                            throw new InvalidDataException("The PC payload is missing DroidLink v4.0.2. Download the matching setup bundle.");
+                        if (!File.Exists(Path.Combine(stagingDir, "server", "package.json")))
+                            throw new InvalidDataException("The PC payload is incomplete.");
+                        ct.ThrowIfCancellationRequested();
+                        foreach (string f in Directory.GetFiles(stagingDir, "*", SearchOption.AllDirectories))
+                        {
+                            string rel = f.Substring(stagingDir.Length + 1);
+                            string dest = SanitizeRelativePath(_installDir, rel);
+                            Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                            File.Copy(f, dest, true);
+                        }
+                    }, ct);
+                }
+                finally
+                {
                     try { File.Delete(repoZipTmp); } catch { }
-                }, ct);
-
-                if (!File.Exists(_appExePath))
-                {
-                    Log("Downloading DroidLink.exe payload directly...");
-                    await DownloadFileWithProgressAsync(APP_EXE_RAW_URL, _appExePath, "Downloading DroidLink.exe...", 26, 4, ct);
+                    try { Directory.Delete(stagingDir, true); } catch { }
                 }
 
                 // Copy Setup executable into InstallDir so in-app Setup button works
@@ -808,7 +843,7 @@ namespace NothingLinkSetup
                     SetRowState(DotEngine, LblEngine, "#38BDF8", "Downloading...");
                     Log("Downloading Portable Scrcpy v3.3.4 & ADB Engine...");
                     string scrcpyDir = Path.Combine(_installDir, "bin", "scrcpy");
-                    string zipTmp = Path.Combine(Path.GetTempPath(), "scrcpy-win64-v3.3.4.zip");
+                    string zipTmp = Path.Combine(Path.GetTempPath(), "scrcpy-" + Guid.NewGuid().ToString("N") + ".zip");
                     string extTmp = Path.Combine(Path.GetTempPath(), "scrcpy_setup_" + DateTime.Now.Ticks);
 
                     await DownloadFileWithProgressAsync(SCRCPY_ZIP_URL, zipTmp, "Downloading Scrcpy v3.3.4 & ADB...", 30, 30, ct);
@@ -834,7 +869,9 @@ namespace NothingLinkSetup
                 {
                     Log("Scrcpy & ADB already present in target folder.");
                 }
-                SetRowState(DotEngine, LblEngine, File.Exists(_adbPath) ? "#10B981" : "#EF4444", File.Exists(_adbPath) ? "Installed OK" : "Missing");
+                if (!File.Exists(_adbPath) || !File.Exists(_scrcpyPath))
+                    throw new InvalidDataException("Scrcpy or ADB is missing after extraction. Please retry setup.");
+                SetRowState(DotEngine, LblEngine, "#10B981", "Installed OK");
 
                 // STEP 3: Android Companion APK + Node Server packages
                 bool wantApk = (ChkDownloadApk.IsChecked == true);

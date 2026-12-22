@@ -1,6 +1,8 @@
 @echo off
-set "JAVA_HOME=C:\Users\Rushikesh\.jdks\jdk17.0.21_0"
-set "ANDROID_HOME=C:\Users\Rushikesh\AppData\Local\Android\Sdk"
-set "PATH=%JAVA_HOME%\bin;%PATH%"
-
-"C:\Users\Rushikesh\.gradle\wrapper\dists\gradle-8.7-bin\bhs2wmbdwecv87pi65oeuq5iu\gradle-8.7\bin\gradle.bat" %*
+where gradle >nul 2>nul
+if errorlevel 1 (
+    echo Gradle 8.7 is required on PATH. Install Gradle and JDK 17 first.
+    exit /b 1
+)
+call gradle %*
+exit /b %ERRORLEVEL%
